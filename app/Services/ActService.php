@@ -577,12 +577,50 @@ class ActService
                     }
                     $cleanedServiceIds[$serviceIdForCharge] = true;
                 }
-                $result = $this->addActItem($actId, [
+
+                // ДОБАВЛЕНО (30.11.2026, раунд 214, по прямому указанию
+                // пользователя): услуга «Чистка туалета МА-7» физически
+                // выполняется один раз за весь визит борта (прилёт+вылет
+                // одной и той же пары связанных рейсов, flights.
+                // linked_flight_id) -- поэтому если она уже была оплачена на
+                // акте ПРИЛЁТА этого визита, ПЕРВЫЙ заказ той же услуги на
+                // акте ВЫЛЕТА идёт по цене 0 (сама услуга не оплачивается
+                // повторно). Техперсонал (TECH_STAFF, syncTechStaffCount())
+                // это не затрагивает -- строка услуги по-прежнему есть в
+                // акте (просто с ценой 0), значит техперсонал считается как
+                // обычно. На прилёте правило не действует вообще -- прилёт
+                // всегда первый по смыслу визита, полная цена без
+                // исключений. Если экипаж заказал МА-7 на вылете ПОВТОРНО
+                // (вторая и последующая заявка на этом же акте вылета) --
+                // по прямому решению пользователя это осознанное отдельное
+                // действие и оплачивается по полной цене, поэтому скидка
+                // применяется только когда в акте вылета ЕЩЁ НЕТ ни одной
+                // строки TOILET (ни от более раннего прохода сборки, ни уже
+                // вставленной в этом же проходе чуть раньше).
+                $toiletPriceOverride = null;
+                $toiletOverrideNote  = null;
+                if (($charge['service_code'] ?? '') === 'TOILET') {
+                    $toiletPriceOverride = $this->resolveToiletDepartureDiscount(
+                        $actId, $flightId, (string)($act['operation_type'] ?? '')
+                    );
+                    if ($toiletPriceOverride !== null) {
+                        $toiletOverrideNote = 'Цена обнулена: услуга «Чистка туалета МА-7» '
+                            . 'уже оплачена на акте прилёта этого же визита борта (раунд 214).';
+                    }
+                }
+
+                $toiletItemData = [
                     'service_id'       => (int)$charge['service_id'],
                     'quantity'         => (float)$charge['quantity'],
-                    'calculation_note' => $charge['note'] ?: null,
+                    'calculation_note' => $toiletOverrideNote
+                        ? trim(($charge['note'] ? $charge['note'] . ' | ' : '') . $toiletOverrideNote)
+                        : ($charge['note'] ?: null),
                     'is_default'       => 1,
-                ]);
+                ];
+                if ($toiletPriceOverride !== null) {
+                    $toiletItemData['price_override'] = $toiletPriceOverride;
+                }
+                $result = $this->addActItem($actId, $toiletItemData);
                 if ($result['success']) {
                     $added[]       = $charge['service_name'];
                     $consumedIds[] = (int)$charge['id'];  // ← только при успехе
@@ -777,6 +815,57 @@ class ActService
             'warnings' => array_values($warnings),
             'signatures_reset' => $signaturesReset,
         ];
+    }
+
+    /**
+     * ДОБАВЛЕНО (30.11.2026, раунд 214, по прямому указанию пользователя):
+     * см. докблок в buildFromFlightCharges() (Шаг 1) -- правило для услуги
+     * «Чистка туалета МА-7» (TOILET): на акте ВЫЛЕТА первый заказ этой
+     * услуги за визит идёт по цене 0, если она уже была оплачена на акте
+     * ПРИЛЁТА того же визита (связанный рейс, flights.linked_flight_id).
+     *
+     * Возвращает 0.0, если скидку нужно применить к ЭТОМУ заказу, иначе
+     * null (цена как обычно, из тарифа) -- в т.ч. null на прилёте всегда,
+     * null если в акте вылета уже есть строка TOILET (повтор -- платный,
+     * прямое решение пользователя), и null если связанного акта прилёта
+     * нет или в нём эта услуга не найдена.
+     *
+     * Действует только вперёд, с раунда 214 (30.11.2026) -- по прямому
+     * решению пользователя уже утверждённые ранее акты (6 найденных пар,
+     * где услуга стояла на обеих ногах по полной цене) задним числом НЕ
+     * исправляются, см. claude/analysis-2026-11-30-round214-toilet-ma7-
+     * departure-discount.md.
+     */
+    private function resolveToiletDepartureDiscount(int $actId, int $flightId, string $actOperationType): ?float
+    {
+        if ($actOperationType !== 'departure') {
+            return null;
+        }
+
+        $existingToilet = array_filter(
+            $this->actItemModel->getByAct($actId),
+            fn(array $i): bool => ($i['service_code'] ?? '') === 'TOILET'
+        );
+        if (!empty($existingToilet)) {
+            return null; // повтор на вылете -- полная цена, скидки нет
+        }
+
+        $flight = $this->flightModel->find($flightId);
+        $linkedFlightId = (int)($flight['linked_flight_id'] ?? 0);
+        if ($linkedFlightId <= 0) {
+            return null;
+        }
+
+        $linkedAct = $this->actModel->findByFlightId($linkedFlightId);
+        if (!$linkedAct) {
+            return null;
+        }
+
+        $arrivalHasToilet = array_filter(
+            $this->actItemModel->getByAct((int)$linkedAct['id']),
+            fn(array $i): bool => ($i['service_code'] ?? '') === 'TOILET'
+        );
+        return !empty($arrivalHasToilet) ? 0.0 : null;
     }
 
     public function updateActItem(int $itemId, array $data): array
