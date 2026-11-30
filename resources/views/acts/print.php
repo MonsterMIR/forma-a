@@ -746,15 +746,23 @@ foreach ($fuelDetailsExtra as $_fdIdx => $_fd):
 </tr>
 
 <!--
-  B25: Предоставление трапа пассаж-го | (B26: Трап для тех обслуж ВС rowspan?)
-  F25: Утроник GPU | I25: Start | J25: Finish | K25: Hours
-  B26-E26: Трап тех (C26: Start, D26: Finish, E26: Hours)
-  F27: Конд/AC.U | I27: Start | J27: Finish | K27: Hours
+  ИСПРАВЛЕНО (30.11.2026, раунд 215, по вопросу пользователя об акте
+  № 0378/XX-T7AAA7 -- "форма акта убегает"): раньше здесь было 3 <tr> вместо
+  2, и вторая строка вместо реальных значений "Трап для тех обслуж ВС"
+  (Start/Finish/Hours) по ошибке выводила буквальный текст-дубликат шапки
+  таблицы ("Start time"/"Finish time"/"Hours/час" с классом hL, как у
+  настоящей шапки колонок выше) -- это стабильно ломало вид на КАЖДОМ акте
+  (не зависело от Chromium/dompdf, т.к. это статичная разметка одного и
+  того же шаблона для обоих путей рендера). Теперь ровно 2 строки, как и
+  у всех остальных пар услуг в этой таблице: "Предоставление трапа
+  пассаж-го" (простая строка, без rowspan) и "Трап для тех обслуж ВС" --
+  последняя получила вернувшиеся на место доп.услуги "Конд /AC.U".
+  B25: Предоставление трапа пассаж-го | F25: Утроник GPU
+  B26: Трап для тех обслуж ВС | F26: Конд/AC.U
 -->
 <?php $li=$HT_L['STAIRS_PAX']; $ri=$HT_R['GPU']; ?>
 <tr>
-  <!-- B25: Предоставление трапа пассаж-го — rowspan=2 по образцу (B26 объединён с B25) -->
-  <td rowspan="2" class="sn">Предоставление трапа пассаж-го</td>
+  <td class="sn">Предоставление трапа пассаж-го</td>
   <td class="qe">&nbsp;</td><!-- C25: Start -->
   <td class="qe">&nbsp;</td><!-- D25: Finish -->
   <td class="<?= _qc($li) ?>"><?= _q($li) ?></td><!-- E25: Hours -->
@@ -764,21 +772,13 @@ foreach ($fuelDetailsExtra as $_fdIdx => $_fd):
 </tr>
 <?php $li=$HT_L['STAIRS_TECH']; $ri=$HT_R['ACU']; ?>
 <tr>
-  <!-- B26 объединён с B25 (rowspan выше), C26-E26 — строка трапа тех -->
-  <td class="hL" style="font-size:7pt;">Start time</td>
-  <td class="hL" style="font-size:7pt;">Finish time</td>
-  <td class="hL" style="font-size:7pt;">Hours/час</td>
-  <td colspan="4" class="sn">Конд /AC.U</td>
-  <td class="qe">&nbsp;</td><!-- Start/Finish -->
-  <td class="<?= _qc($ri) ?>"><?= _q($ri) ?></td><!-- Hours -->
-</tr>
-<!-- Строка значений для "Трап для тех обслуж ВС" -->
-<tr>
   <td class="sn">Трап для тех обслуж ВС</td>
-  <td class="qe">&nbsp;</td>
-  <td class="qe">&nbsp;</td>
-  <td class="<?= _qc($li) ?>"><?= _q($li) ?></td>
-  <td colspan="6" class="qe">&nbsp;</td>
+  <td class="qe">&nbsp;</td><!-- C26: Start -->
+  <td class="qe">&nbsp;</td><!-- D26: Finish -->
+  <td class="<?= _qc($li) ?>"><?= _q($li) ?></td><!-- E26: Hours -->
+  <td colspan="4" class="sn">Конд /AC.U</td>
+  <td class="qe">&nbsp;</td><!-- I26: Start/Finish -->
+  <td class="<?= _qc($ri) ?>"><?= _q($ri) ?></td><!-- K26: Hours -->
 </tr>
 
 <!--
