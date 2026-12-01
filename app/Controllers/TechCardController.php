@@ -113,7 +113,10 @@ class TechCardController extends Controller
                 'BUS_PAX','BUS_CREW',
                 'LOAD_CTL','WB_CTL','WB_CALC','BPI','FLYPLAN',
                 'CLEAN_FULL','CLEAN_PART','CLEAN_DIRT','CLEAN_GAL',
-                'CLEAN_TOIL','CLEAN_VAC','CLEAN_CREW','CLEAN_WASTE','CLEAN_HEAD',
+                'CLEAN_TOIL','CLEAN_VAC','CLEAN_CREW','CLEAN_HEAD',
+                'CLEAN_WASTE_10','CLEAN_WASTE_25','CLEAN_WASTE_35','CLEAN_WASTE_50',
+                'CLEAN_WASTE_70','CLEAN_WASTE_100','CLEAN_WASTE_150','CLEAN_WASTE_190',
+                'CLEAN_WASTE_230','CLEAN_WASTE_250','CLEAN_WASTE_251',
                 'WATER','TOILET',
             ] as $code) {
                 if (!isset($qtyHints[$code])) {

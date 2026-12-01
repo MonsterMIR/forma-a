@@ -180,7 +180,9 @@ class EquipmentLogController extends Controller
             foreach ([
                 'DEICE_T1','DEICE_T2','DEICE_T4',
                 'DEICE_20','DEICE_100','DEICE_200','DEICE_201',
-                'FIRSTAID','CATERING_TRUCK','AMBULANCE','OXYGEN','NITROGEN',
+                'FIRSTAID_50','FIRSTAID_100','FIRSTAID_101',
+                'CATERING_TRUCK_PAX','CATERING_TRUCK_CARGO','AMBULANCE',
+                'OXYGEN','NITROGEN','OXYGEN_181','NITROGEN_181',
                 'AIRSTAIRS',
             ] as $code) {
                 if (!isset($qtyHints[$code])) {
