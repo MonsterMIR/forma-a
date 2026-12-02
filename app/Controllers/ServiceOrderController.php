@@ -293,7 +293,8 @@ class ServiceOrderController extends Controller
                     $flight['operation_type'],
                     $flight['flight_date'],
                     null,
-                    $flight['aircraft_mtow'] !== null ? (float)$flight['aircraft_mtow'] : null
+                    $flight['aircraft_mtow'] !== null ? (float)$flight['aircraft_mtow'] : null,
+                    (new \App\Models\Aircraft())->getWingspanForRegistration($flight['aircraft_registration'] ?? null)
                 );
                 foreach ($all as $svc) {
                     if (!in_array((int)$svc['id'], $alreadyPlannedIds, true)) {

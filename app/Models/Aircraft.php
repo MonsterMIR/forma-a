@@ -52,6 +52,24 @@ class Aircraft extends Model
     }
 
     /**
+     * ДОБАВЛЕНО (02.12.2026, раунд 223): размах крыльев борта по регистрации —
+     * используется TariffVersion::getServicesWithActiveTariff() для подбора
+     * услуг стоянки в ангаре (HANGAR_*), фильтрующихся по размаху, а не по
+     * MTOW. Читается "вживую" из справочника (не денормализуется в flights,
+     * в отличие от MTOW) — размах крыльев это статическая характеристика
+     * борта без истории расхождений, которая когда-то потребовала
+     * денормализации для MTOW (см. раунд 117/152).
+     */
+    public function getWingspanForRegistration(?string $registration): ?float
+    {
+        if (!$registration) {
+            return null;
+        }
+        $row = $this->findByRegistration($registration);
+        return ($row && $row['wingspan_m'] !== null) ? (float)$row['wingspan_m'] : null;
+    }
+
+    /**
      * Заводит борт с подтверждённым MTOW, если его ещё нет в справочнике.
      * НИКОГДА не перезаписывает уже существующую запись (ни подтверждённую,
      * ни «спорную») — для изменения уже существующей записи см. update()
@@ -116,19 +134,30 @@ class Aircraft extends Model
      * актом намеренно не трогаются — это уже подписанный документ, его меняют
      * только отдельной административной правкой, как и везде в системе.
      */
-    public function confirm(int $id, ?string $aircraftType, float $mtow, int $userId): void
+    public function confirm(int $id, ?string $aircraftType, float $mtow, int $userId, ?float $wingspanM = null): void
     {
         $existing = $this->find($id);
 
         // ИЗМЕНЕНО (02.11.2026, раунд 142, по требованию бухгалтерии): округление
         // вверх до целого — та же причина, что и в createIfMissing() выше.
         $confirmedMtow = (float)ceil($mtow);
-        $this->update($id, [
+        $updateData = [
             'aircraft_type'      => $aircraftType ? trim($aircraftType) : null,
             'mtow'               => $confirmedMtow,
             'resolution_notes'   => null,
             'updated_by_user_id' => $userId,
-        ]);
+        ];
+        // ДОБАВЛЕНО (02.12.2026, раунд 223, по прямому указанию пользователя):
+        // размах крыльев борта — нужен для тарифа стоянки в ангаре (услуги
+        // HANGAR_*, см. TariffVersion::getServicesWithActiveTariff()). Вводится
+        // диспетчерами ЦОК по факту (ТТХ конкретного борта), необязательное
+        // поле — если не передано, существующее значение НЕ стирается (в
+        // отличие от MTOW, у размаха крыльев нет понятия "спорного"/
+        // обязательного значения, это новая характеристика без истории).
+        if ($wingspanM !== null) {
+            $updateData['wingspan_m'] = $wingspanM;
+        }
+        $this->update($id, $updateData);
 
         if (!empty($existing['registration'] ?? null)) {
             $this->cascadeMtowToOpenFlights((string)$existing['registration'], $confirmedMtow);
@@ -265,6 +294,7 @@ class Aircraft extends Model
         $rows = $this->query(
             "SELECT
                  a.id AS aircraft_id, a.registration, a.aircraft_type AS reg_aircraft_type, a.mtow,
+                 a.wingspan_m,
                  a.resolution_notes, a.updated_at AS mtow_updated_at,
                  ranked.id AS flight_id, ranked.flight_number, ranked.flight_date,
                  ranked.scheduled_time, ranked.operation_type, ranked.aircraft_type AS flight_aircraft_type,

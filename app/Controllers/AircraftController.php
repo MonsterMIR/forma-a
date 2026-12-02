@@ -130,6 +130,10 @@ class AircraftController extends Controller
         $aircraftType = trim((string)$this->request->input('aircraft_type', ''));
         $mtowRaw      = $this->request->input('mtow');
         $mtow         = ($mtowRaw !== null && $mtowRaw !== '' && is_numeric($mtowRaw)) ? (float)$mtowRaw : null;
+        // ДОБАВЛЕНО (02.12.2026, раунд 223): размах крыльев — необязательное
+        // поле той же формы, см. App\Models\Aircraft::confirm().
+        $wingspanRaw  = $this->request->input('wingspan_m');
+        $wingspanM    = ($wingspanRaw !== null && $wingspanRaw !== '' && is_numeric($wingspanRaw)) ? (float)$wingspanRaw : null;
 
         if (!$id || $mtow === null || $mtow <= 0) {
             View::setFlash('error', 'Проверьте введённые данные — MTOW должен быть указан и больше нуля.');
@@ -137,8 +141,12 @@ class AircraftController extends Controller
             return;
         }
 
-        $this->aircraftModel->confirm($id, $aircraftType ?: null, $mtow, (int)Auth::id());
-        View::setFlash('success', 'MTOW борта ' . ($registration ?: '') . ' подтверждён: ' . $mtow . ' т.');
+        $this->aircraftModel->confirm($id, $aircraftType ?: null, $mtow, (int)Auth::id(), $wingspanM);
+        $msg = 'MTOW борта ' . ($registration ?: '') . ' подтверждён: ' . $mtow . ' т.';
+        if ($wingspanM !== null) {
+            $msg .= ' Размах крыльев: ' . $wingspanM . ' м.';
+        }
+        View::setFlash('success', $msg);
         $this->redirect('/aircraft-status');
     }
 

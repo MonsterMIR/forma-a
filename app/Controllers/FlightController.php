@@ -450,6 +450,11 @@ class FlightController extends Controller
         $date          = (string)$this->request->get('date', date('Y-m-d'));
         $mtowRaw       = $this->request->get('mtow', '');
         $mtow          = ($mtowRaw !== '' && is_numeric($mtowRaw)) ? (float)$mtowRaw : null;
+        // ДОБАВЛЕНО (02.12.2026, раунд 223): регистрация борта с формы —
+        // нужна для подбора услуг стоянки в ангаре (HANGAR_*) по размаху
+        // крыльев из справочника, см. App\Models\Aircraft::getWingspanForRegistration().
+        $registration  = (string)$this->request->get('registration', '');
+        $wingspan      = $registration !== '' ? (new \App\Models\Aircraft())->getWingspanForRegistration($registration) : null;
 
         if (!in_array($routeType, ['domestic', 'international'], true)
             || !in_array($operationType, ['arrival', 'departure'], true)) {
@@ -464,7 +469,7 @@ class FlightController extends Controller
         $checklistServices = [];
         try {
             $all = (new \App\Models\TariffVersion())->getServicesWithActiveTariff(
-                $routeType, $operationType, $date, null, $mtow
+                $routeType, $operationType, $date, null, $mtow, $wingspan
             );
             foreach ($all as $svc) {
                 $role = $svc['owner_role'] ?: 'other';
@@ -736,7 +741,8 @@ class FlightController extends Controller
                 $flight['operation_type'],
                 $flight['flight_date'],
                 null, // без фильтра по роли — нужны услуги всех служб сразу
-                $flight['aircraft_mtow'] !== null ? (float)$flight['aircraft_mtow'] : null
+                $flight['aircraft_mtow'] !== null ? (float)$flight['aircraft_mtow'] : null,
+                (new \App\Models\Aircraft())->getWingspanForRegistration($flight['aircraft_registration'] ?? null)
             );
             foreach ($allAvailable as $svc) {
                 $role = $svc['owner_role'] ?: 'other';

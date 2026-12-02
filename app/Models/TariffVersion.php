@@ -235,7 +235,9 @@ class TariffVersion extends Model
         string $operationType,
         string $date,
         ?string $roleCode = null,
-        ?float $mtow = null   // MTOW рейса для фильтрации диапазонов
+        ?float $mtow = null,   // MTOW рейса для фильтрации диапазонов
+        ?float $wingspan = null // ДОБАВЛЕНО (02.12.2026, раунд 223): размах крыльев борта,
+                                 // для услуг стоянки в ангаре (HANGAR_*)
     ): array {
         // Фильтр по РЕАЛЬНОМУ владельцу услуги (services.owner_role), не по категории
         if ($roleCode) {
@@ -260,6 +262,25 @@ class TariffVersion extends Model
             )";
         }
 
+        // ДОБАВЛЕНО (02.12.2026, раунд 223, по прямому указанию пользователя):
+        // фильтр по размаху крыльев — для услуг стоянки в ангаре (HANGAR_*),
+        // которые тарифицируются по размаху, а не по MTOW (отдельное измерение
+        // борта). Логика такая же, как у $mtowFilter выше, с той же
+        // осторожностью: как и для NITROGEN/OXYGEN (раунд 222), на всех
+        // HANGAR_* обязательно использовать wingspan_min=0.00 вместо NULL для
+        // нижней границы, иначе "s.wingspan_min IS NULL" сделает весь OR
+        // истинным и верхняя граница (wingspan_max) перестанет работать.
+        $wingspanFilter = '';
+        if ($wingspan !== null && $wingspan > 0) {
+            $wingspanFilter = "AND (
+                s.wingspan_min IS NULL  -- услуга без ограничений по размаху
+                OR (
+                    s.wingspan_min <= {$wingspan}
+                    AND (s.wingspan_max IS NULL OR s.wingspan_max >= {$wingspan})
+                )
+            )";
+        }
+
         // Порядок параметров должен точно совпадать с порядком плейсхолдеров ? в SQL ниже
         $params = [$routeType, $operationType, $date, $date];
         if ($roleCode) {
@@ -269,7 +290,7 @@ class TariffVersion extends Model
 
         $stmt = $this->query(
             "SELECT DISTINCT s.id, s.name, s.code, s.unit_name, s.owner_role,
-                    s.mtow_min, s.mtow_max,
+                    s.mtow_min, s.mtow_max, s.wingspan_min, s.wingspan_max,
                     sc.name AS category_name
              FROM tariff_versions tv
              JOIN services s ON s.id = tv.service_id
@@ -283,6 +304,7 @@ class TariffVersion extends Model
                {$roleFilter}
                {$autoExcludeFilter}
                {$mtowFilter}
+               {$wingspanFilter}
              ORDER BY sc.name ASC, s.name ASC",
             $params
         );

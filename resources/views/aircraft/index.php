@@ -91,6 +91,11 @@ $basedCount = count(array_filter($items, fn($r) => !empty($r['is_based'])));
                         <span class="badge bg-success-subtle text-success-emphasis border border-success-subtle">
                             <i class="bi bi-check-circle me-1"></i><?= e((string)$r['mtow']) ?> т
                         </span>
+                        <?php if ($r['wingspan_m'] !== null): ?>
+                        <span class="badge bg-info-subtle text-info-emphasis border border-info-subtle ms-1" title="Размах крыльев">
+                            <?= e((string)$r['wingspan_m']) ?> м
+                        </span>
+                        <?php endif; ?>
                         <?php if ($canEdit): ?>
                         <button type="button" class="btn btn-link btn-sm p-0 ms-1 align-baseline"
                                 data-bs-toggle="collapse" data-bs-target="#editMtow<?= (int)$r['aircraft_id'] ?>"
@@ -119,6 +124,11 @@ $basedCount = count(array_filter($items, fn($r) => !empty($r['is_based'])));
                                    placeholder="MTOW">
                             <input type="text" name="aircraft_type" class="form-control form-control-sm" style="width:80px"
                                    value="<?= e($r['reg_aircraft_type'] ?? '') ?>" placeholder="тип ВС">
+                            <input type="number" name="wingspan_m" class="form-control form-control-sm" style="width:90px"
+                                   step="0.01" min="0"
+                                   value="<?= e($r['wingspan_m'] !== null ? (string)$r['wingspan_m'] : '') ?>"
+                                   title="Размах крыльев (для тарифа стоянки в ангаре)"
+                                   placeholder="размах, м">
                             <button type="submit" class="btn btn-sm btn-success py-0 px-2" title="Подтвердить">
                                 <i class="bi bi-check-lg"></i>
                             </button>

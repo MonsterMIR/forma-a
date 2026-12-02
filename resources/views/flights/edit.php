@@ -674,7 +674,8 @@ function loadChecklist() {
         route_type: rt,
         operation_type: op,
         mtow: document.querySelector('[name="aircraft_mtow"]').value || '',
-        date: document.querySelector('[name="flight_date"]').value || ''
+        date: document.querySelector('[name="flight_date"]').value || '',
+        registration: document.getElementById('aircraftRegInput') ? document.getElementById('aircraftRegInput').value || '' : ''
     });
 
     fetch('/flights/checklist-services?' + params.toString(), {

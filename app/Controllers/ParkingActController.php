@@ -98,7 +98,8 @@ class ParkingActController extends Controller
                 'aero',
                 isset($flight['aircraft_mtow']) && $flight['aircraft_mtow'] > 0
                     ? (float)$flight['aircraft_mtow']
-                    : (isset($flight['mtow']) && $flight['mtow'] > 0 ? (float)$flight['mtow'] : null)
+                    : (isset($flight['mtow']) && $flight['mtow'] > 0 ? (float)$flight['mtow'] : null),
+                (new \App\Models\Aircraft())->getWingspanForRegistration($flight['aircraft_registration'] ?? null)
             );
         } catch (\Throwable $e) { error_log('ParkingActController charges: ' . $e->getMessage()); }
 

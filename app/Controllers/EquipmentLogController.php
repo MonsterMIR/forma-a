@@ -109,7 +109,8 @@ class EquipmentLogController extends Controller
                 'sst',
                 isset($flight['aircraft_mtow']) && $flight['aircraft_mtow'] > 0
                     ? (float)$flight['aircraft_mtow']
-                    : (isset($flight['mtow']) && $flight['mtow'] > 0 ? (float)$flight['mtow'] : null)
+                    : (isset($flight['mtow']) && $flight['mtow'] > 0 ? (float)$flight['mtow'] : null),
+                (new \App\Models\Aircraft())->getWingspanForRegistration($flight['aircraft_registration'] ?? null)
             );
         } catch (\Throwable $e) { error_log('EquipmentLogController charges: ' . $e->getMessage()); }
 
@@ -179,7 +180,7 @@ class EquipmentLogController extends Controller
             // DEICE и прочие ССТ-услуги без прямой техники — qty=1 по умолчанию
             foreach ([
                 'DEICE_T1','DEICE_T2','DEICE_T4',
-                'DEICE_20','DEICE_100','DEICE_200','DEICE_201',
+                'DEICE_70','DEICE_180','DEICE_181',
                 'FIRSTAID_50','FIRSTAID_100','FIRSTAID_101',
                 'CATERING_TRUCK_PAX','CATERING_TRUCK_CARGO','AMBULANCE',
                 'OXYGEN','NITROGEN','OXYGEN_181','NITROGEN_181',

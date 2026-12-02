@@ -79,7 +79,8 @@ class TechCardController extends Controller
                 'spo',
                 isset($flight['aircraft_mtow']) && $flight['aircraft_mtow'] > 0
                     ? (float)$flight['aircraft_mtow']
-                    : (isset($flight['mtow']) && $flight['mtow'] > 0 ? (float)$flight['mtow'] : null)
+                    : (isset($flight['mtow']) && $flight['mtow'] > 0 ? (float)$flight['mtow'] : null),
+                (new \App\Models\Aircraft())->getWingspanForRegistration($flight['aircraft_registration'] ?? null)
             );
         } catch (\Throwable $e) { error_log('TechCardController charges: ' . $e->getMessage()); }
 
@@ -93,7 +94,17 @@ class TechCardController extends Controller
                 $qtyHints['AIRSTAIRS']= ['qty' => 1, 'hint' => 'Трап подан'];
             }
             if (!empty($card['cleaning_done']) && $card['cleaning_done']) {
-                $qtyHints['CLEAN_FULL'] = ['qty' => 1, 'hint' => 'Уборка выполнена'];
+                // ИЗМЕНЕНО (02.12.2026, раунд 223): CLEAN_FULL разбит на 11 ступеней
+                // по MTOW (CLEAN_FULL_10...CLEAN_FULL_251) — подсказка теперь
+                // ставится на все варианты сразу, подходит сработает тот, что
+                // реально показан в форме (отфильтрован по MTOW рейса).
+                foreach ([
+                    'CLEAN_FULL_10','CLEAN_FULL_25','CLEAN_FULL_35','CLEAN_FULL_50',
+                    'CLEAN_FULL_70','CLEAN_FULL_100','CLEAN_FULL_150','CLEAN_FULL_190',
+                    'CLEAN_FULL_230','CLEAN_FULL_250','CLEAN_FULL_251',
+                ] as $fullCode) {
+                    $qtyHints[$fullCode] = ['qty' => 1, 'hint' => 'Уборка выполнена'];
+                }
                 $qtyHints['CLEAN_PART'] = ['qty' => 1, 'hint' => 'Уборка выполнена'];
             }
             if (!empty($card['water_done']) && $card['water_done']) {
@@ -112,8 +123,28 @@ class TechCardController extends Controller
                 'PUSHBACK','BRIDGE','AIRSTAIRS',
                 'BUS_PAX','BUS_CREW',
                 'LOAD_CTL','WB_CTL','WB_CALC','BPI','FLYPLAN',
-                'CLEAN_FULL','CLEAN_PART','CLEAN_DIRT','CLEAN_GAL',
-                'CLEAN_TOIL','CLEAN_VAC','CLEAN_CREW','CLEAN_HEAD',
+                'CLEAN_PART',
+                'CLEAN_FULL_10','CLEAN_FULL_25','CLEAN_FULL_35','CLEAN_FULL_50',
+                'CLEAN_FULL_70','CLEAN_FULL_100','CLEAN_FULL_150','CLEAN_FULL_190',
+                'CLEAN_FULL_230','CLEAN_FULL_250','CLEAN_FULL_251',
+                'CLEAN_DIRT_10','CLEAN_DIRT_25','CLEAN_DIRT_35','CLEAN_DIRT_50',
+                'CLEAN_DIRT_70','CLEAN_DIRT_100','CLEAN_DIRT_150','CLEAN_DIRT_190',
+                'CLEAN_DIRT_230','CLEAN_DIRT_250','CLEAN_DIRT_251',
+                'CLEAN_GAL_10','CLEAN_GAL_25','CLEAN_GAL_35','CLEAN_GAL_50',
+                'CLEAN_GAL_70','CLEAN_GAL_100','CLEAN_GAL_150','CLEAN_GAL_190',
+                'CLEAN_GAL_230','CLEAN_GAL_250','CLEAN_GAL_251',
+                'CLEAN_TOIL_10','CLEAN_TOIL_25','CLEAN_TOIL_35','CLEAN_TOIL_50',
+                'CLEAN_TOIL_70','CLEAN_TOIL_100','CLEAN_TOIL_150','CLEAN_TOIL_190',
+                'CLEAN_TOIL_230','CLEAN_TOIL_250','CLEAN_TOIL_251',
+                'CLEAN_VAC_10','CLEAN_VAC_25','CLEAN_VAC_35','CLEAN_VAC_50',
+                'CLEAN_VAC_70','CLEAN_VAC_100','CLEAN_VAC_150','CLEAN_VAC_190',
+                'CLEAN_VAC_230','CLEAN_VAC_250','CLEAN_VAC_251',
+                'CLEAN_CREW_10','CLEAN_CREW_25','CLEAN_CREW_35','CLEAN_CREW_50',
+                'CLEAN_CREW_70','CLEAN_CREW_100','CLEAN_CREW_150','CLEAN_CREW_190',
+                'CLEAN_CREW_230','CLEAN_CREW_250','CLEAN_CREW_251',
+                'CLEAN_HEAD_10','CLEAN_HEAD_25','CLEAN_HEAD_35','CLEAN_HEAD_50',
+                'CLEAN_HEAD_70','CLEAN_HEAD_100','CLEAN_HEAD_150','CLEAN_HEAD_190',
+                'CLEAN_HEAD_230','CLEAN_HEAD_250','CLEAN_HEAD_251',
                 'CLEAN_WASTE_10','CLEAN_WASTE_25','CLEAN_WASTE_35','CLEAN_WASTE_50',
                 'CLEAN_WASTE_70','CLEAN_WASTE_100','CLEAN_WASTE_150','CLEAN_WASTE_190',
                 'CLEAN_WASTE_230','CLEAN_WASTE_250','CLEAN_WASTE_251',
