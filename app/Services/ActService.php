@@ -434,7 +434,17 @@ class ActService
             'quantity' => $qty, 'unit_price' => $priceUsd, 'currency_id' => (int)$tariff['currency_id'],
             'cb_rate' => $cbRate, 'amount_without_vat' => $withoutVat,
             'vat_rate' => $vatRate, 'vat_amount' => $vatAmt, 'amount_with_vat' => $withVat,
-            'calculation_note' => !empty($data['calculation_note']) ? trim($data['calculation_note']) : null,
+            // ДОБАВЛЕНО (02.12.2026, раунд 224): если на услуге применился
+            // сезонный коэффициент (сейчас только HANGAR_*, см.
+            // TariffVersion::getActiveForService()), а пользователь не
+            // указал свою заметку — автоматически поясняем в строке акта,
+            // почему цена отличается от базовой (прозрачность для печати/
+            // проверки, а не молчаливая надбавка).
+            'calculation_note' => !empty($data['calculation_note'])
+                ? trim($data['calculation_note'])
+                : (($tariff['seasonal_surcharge_applied_pct'] ?? null) !== null
+                    ? 'Сезонный коэффициент +' . rtrim(rtrim(sprintf('%.2f', (float)$tariff['seasonal_surcharge_applied_pct']), '0'), '.') . '% (01.11-31.03)'
+                    : null),
             'is_default' => !empty($data['is_default']) ? 1 : 0,
         ];
 

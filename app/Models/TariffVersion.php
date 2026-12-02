@@ -111,9 +111,11 @@ class TariffVersion extends Model
     public function getActiveForService(int $serviceId, string $routeType, string $operationType, string $date): ?array
     {
         $stmt = $this->query(
-            "SELECT tv.*, c.code AS currency_code
+            "SELECT tv.*, c.code AS currency_code,
+                    s.seasonal_surcharge_pct, s.seasonal_from_md, s.seasonal_to_md
              FROM `tariff_versions` tv
              JOIN `currencies` c ON c.id = tv.currency_id
+             JOIN `services` s ON s.id = tv.service_id
              WHERE tv.service_id = ?
                AND tv.is_active = 1
                AND (tv.route_type = ? OR tv.route_type = 'both')
@@ -125,7 +127,51 @@ class TariffVersion extends Model
             [$serviceId, $routeType, $operationType, $date, $date]
         );
         $row = $stmt->fetch();
-        return $row ?: null;
+        if (!$row) {
+            return null;
+        }
+
+        // ДОБАВЛЕНО (02.12.2026, раунд 224, по прямому указанию пользователя):
+        // сезонный коэффициент — сейчас используется только услугами HANGAR_*
+        // (стоянка в ангаре, +25% с 01.11 по 31.03, официальный прайс, см.
+        // round220/223). $date здесь — ДАТА ОКАЗАНИЯ УСЛУГИ (act_date рейса),
+        // не дата создания строки акта, поэтому коэффициент применяется
+        // ровно к тому периоду, за который реально начисляется услуга. Если
+        // на услуге сезонные поля не настроены (NULL — подавляющее
+        // большинство услуг системы), поведение НЕ меняется: price как был.
+        // Этот метод — ЕДИНАЯ точка, которой пользуется вся система для
+        // получения актуальной цены на дату (ручное добавление услуги,
+        // дефолтные услуги при сборке акта, % услуги, предпросмотр цены в
+        // попапе ActController::getTariffForService()) — патчить его одного
+        // достаточно, остальные места используют уже готовый $tariff['price'].
+        $row['base_price'] = $row['price'];
+        $row['seasonal_surcharge_applied_pct'] = null;
+        if ($row['seasonal_surcharge_pct'] !== null
+            && $row['seasonal_from_md'] !== null
+            && $row['seasonal_to_md'] !== null
+            && self::isInSeasonalWindow($date, $row['seasonal_from_md'], $row['seasonal_to_md'])
+        ) {
+            $pct = (float)$row['seasonal_surcharge_pct'];
+            $row['price'] = (float)$row['price'] * (1 + $pct / 100);
+            $row['seasonal_surcharge_applied_pct'] = $pct;
+        }
+
+        return $row;
+    }
+
+    /**
+     * ДОБАВЛЕНО (02.12.2026, раунд 224): попадание даты (Y-m-d) в ежегодное
+     * окно по месяцу/дню (MM-DD), с поддержкой окна, пересекающего границу
+     * года (например 11-01..03-31 — зима). $from/$to — строки формата 'MM-DD'.
+     */
+    private static function isInSeasonalWindow(string $date, string $from, string $to): bool
+    {
+        $md = substr($date, 5, 5); // 'YYYY-MM-DD' -> 'MM-DD'
+        if ($from <= $to) {
+            return $md >= $from && $md <= $to;
+        }
+        // Окно пересекает границу года (напр. 11-01..03-31)
+        return $md >= $from || $md <= $to;
     }
 
     /**
