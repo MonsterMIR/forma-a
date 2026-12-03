@@ -895,9 +895,6 @@ class AutoChargeService
             $ownActualTime = $ownActualDT !== null ? substr($ownActualDT, 11) : null;
             $ownIsNight = $ownActualTime !== null
                 && $this->isNight($ownActualTime, $ownActualDate);
-            $ownAnchor = $ownIsNight
-                ? $this->nightSessionAnchor($ownActualTime, $ownActualDate)
-                : null;
 
             $siblingId = (int)($flight['linked_flight_id'] ?? 0);
             $sibling = $siblingId > 0 ? $this->flightModel->find($siblingId) : null;
@@ -906,25 +903,44 @@ class AutoChargeService
             $siblingActualTime = $siblingActualDT !== null ? substr($siblingActualDT, 11) : null;
             $siblingIsNight = $siblingActualTime !== null
                 && $this->isNight($siblingActualTime, $siblingActualDate);
-            $siblingAnchor = $siblingIsNight
-                ? $this->nightSessionAnchor($siblingActualTime, $siblingActualDate)
-                : null;
 
-            $sameNight = $ownIsNight && $siblingIsNight
-                && $ownAnchor !== null && $siblingAnchor === $ownAnchor;
+            // ПЕРЕРАБОТАНО (03.12.2026, раунд 225, по прямому указанию
+            // пользователя): сравнение календарных "якорей" ночи (round142,
+            // nightSessionAnchor() ниже) заменено на прямую проверку
+            // ФАКТИЧЕСКОГО числа часов между ATA и ATD. Старое правило
+            // иногда считало "две разные ночи" (и начисляло дважды) даже
+            // при стоянке существенно короче суток — например, посадка в
+            // 00:48, вылет в тот же день в 18:05 (стоянка 17 ч 17 мин)
+            // формально попадала в два разных календарных ночных окна и
+            // облагалась дважды. Пользователь уточнил: если между ATA и
+            // ATD прошло БОЛЬШЕ 24 часов — это две разные ночи, сбор на
+            // обоих актах; если 24 часа или меньше — одна и та же стоянка,
+            // сбор только на акте прилёта (на акте вылета не считается).
+            // nightSessionAnchor() ниже оставлен как есть (больше не
+            // используется здесь), на случай если понадобится для другой
+            // диагностики.
+            $elapsedHours = null;
+            if ($ownActualDT !== null && $siblingActualDT !== null) {
+                $elapsedHours = $operationTypeForNight === 'arrival'
+                    ? $this->hoursBetween($ownActualDT, $siblingActualDT)
+                    : $this->hoursBetween($siblingActualDT, $ownActualDT);
+            }
+            $oneContinuousStay = $ownIsNight && $siblingIsNight
+                && $elapsedHours !== null && $elapsedHours > 0 && $elapsedHours <= 24.0;
 
-            // Если обе ноги — одна и та же ночь, сбор закреплён только за
-            // актом прилёта; во всех остальных случаях, где СВОЯ нога ночью,
-            // начисляем на ЭТОМ акте (включая случай «две разные ночи» —
-            // тогда это условие верно на обоих актах, и получится два сбора).
-            $chargeHere = $ownIsNight && (!$sameNight || $operationTypeForNight === 'arrival');
+            // Если это одна и та же непрерывная стоянка (<=24ч между ATA и
+            // ATD), сбор закреплён только за актом прилёта; во всех
+            // остальных случаях, где СВОЯ нога ночью, начисляем на ЭТОМ
+            // акте (включая случай "больше 24ч между ATA и ATD" — тогда это
+            // условие верно на обоих актах, и получится два сбора).
+            $chargeHere = $ownIsNight && (!$oneContinuousStay || $operationTypeForNight === 'arrival');
 
             if ($chargeHere) {
                 $label = $operationTypeForNight === 'arrival' ? 'ATA' : 'ATD';
                 $nightWindow = $this->seasonalNightWindow($ownActualDate);
                 $nightPct = $this->percentRate($nightId, $flight);
-                $extraNote = ($siblingIsNight && !$sameNight)
-                    ? ' [отдельная ночь от связанного рейса #' . $siblingId . ' — начислено на обоих актах]'
+                $extraNote = ($siblingIsNight && !$oneContinuousStay && $elapsedHours !== null)
+                    ? ' [между ATA и ATD ' . number_format($elapsedHours, 1) . ' ч (>24ч) — начислено на обоих актах]'
                     : '';
                 $this->insertAuto($flightId, $nightId, $nightPct,
                     'Авторасчёт: ' . $label . ' ' . substr($ownActualTime, 0, 5)
