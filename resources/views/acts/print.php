@@ -643,7 +643,19 @@ $aaRows = [
   [null, '', ''],
 ];
 $maxAS = max(count($amRows), count($aaRows));
-for ($i = 0; $i < $maxAS; $i++):
+// ИСПРАВЛЕНО (07.12.2026, раунд 227, по жалобе пользователя на акте
+// № 0395/XX-LSM888 -- "акты снова убегают"): раньше этот цикл шёл до
+// конца $amRows/$aaRows (i=0..8) и строки топлива (i===7 "шапка" полей
+// марки/литров/кг/плотности, i===8 — сами значения) печатались как 2
+// ОБЫЧНЫХ <tr> внутри одной сквозной table.F. dompdf-фолбэк иногда
+// разрывал страницу ровно между этими двумя строками (шапка полей
+// оставалась на одной странице, значения — на следующей) — тот же
+// класс бага, что в раунде 200 (подписи/QR), только в другом месте
+// бланка. Цикл теперь обрабатывает только "обычные" строки 0..6
+// (TLF..PAX_TAX / CHARTER..FIRE_TRUCK); строки топлива (FUEL_SVC,
+// DEICE_LQ) вынесены ниже в отдельную маленькую таблицу с
+// page-break-inside:avoid — см. комментарий там же.
+for ($i = 0; $i < 7; $i++):
     $lk = $amRows[$i][0] ?? null;
     $li = ($lk && isset($AM[$lk])) ? $AM[$lk] : null;
     $rk = $aaRows[$i][0] ?? null;
@@ -653,14 +665,44 @@ for ($i = 0; $i < $maxAS; $i++):
   <td class="sn"><?= isset($amRows[$i]) ? $amRows[$i][1] : '' ?></td>
   <td class="uc"><?= isset($amRows[$i]) ? $amRows[$i][2] : '' ?></td>
   <td class="<?= _qc($li) ?>"><?= _q($li) ?></td>
-<?php if ($i === 7): // Топливо/Fuel — заголовок (было отдельной строкой) ?>
+  <td colspan="5" class="sn"><?= isset($aaRows[$i]) ? $aaRows[$i][1] : '' ?></td>
+  <td class="uc"><?= isset($aaRows[$i]) ? $aaRows[$i][2] : '' ?></td>
+  <td class="<?= ($rk !== null) ? _qc($ri) : 'qe' ?>"><?= ($rk !== null) ? _q($ri) : '&nbsp;' ?></td>
+</tr>
+<?php endfor; ?>
+
+</tbody>
+</table>
+
+<!-- ИСПРАВЛЕНО (07.12.2026, раунд 227): пара строк "Обеспечение ГСМ"
+     (шапка полей марки/литров/кг/плотности) + "Спец жидкости" (сами
+     значения заправки) вынесена в отдельную небольшую таблицу с
+     page-break-inside:avoid — тот же проверенный приём, что в раунде
+     200 для блока подписей/QR (на <tr> внутри огромной сквозной
+     table.F dompdf не всегда соблюдает page-break-inside:avoid, а на
+     отдельной маленькой таблице — надёжно). colgroup — точная копия
+     table.F, чтобы ширины колонок и вертикальные границы не "поехали". -->
+<table class="F" style="page-break-inside: avoid; break-inside: avoid;">
+<colgroup>
+  <col class="cB"><col class="cC"><col class="cD"><col class="cE"><col class="cF">
+  <col class="cG"><col class="cH"><col class="cI"><col class="cJ"><col class="cK">
+</colgroup>
+<tbody>
+<tr>
+  <td class="sn"><?= $amRows[7][1] ?></td>
+  <td class="uc"><?= $amRows[7][2] ?></td>
+  <td class="<?= _qc(isset($AM[$amRows[7][0]]) ? $AM[$amRows[7][0]] : null) ?>"><?= _q(isset($AM[$amRows[7][0]]) ? $AM[$amRows[7][0]] : null) ?></td>
   <td colspan="2" class="sn" style="background:#edf0f8; font-size:7.5pt; font-style:italic;">
     <strong>Топливо / Fuel марка:</strong>
   </td>
   <td class="uc" style="font-weight:bold; font-size:7pt;">литр</td>
   <td class="uc" style="font-weight:bold; font-size:7pt;">кг</td>
   <td colspan="3" class="uc" style="font-size:6.5pt;">плотность и температура</td>
-<?php elseif ($i === 8): // Топливо/Fuel — значения (было отдельной строкой) ?>
+</tr>
+<tr>
+  <td class="sn"><?= $amRows[8][1] ?></td>
+  <td class="uc"><?= $amRows[8][2] ?></td>
+  <td class="<?= _qc(isset($AM[$amRows[8][0]]) ? $AM[$amRows[8][0]] : null) ?>"><?= _q(isset($AM[$amRows[8][0]]) ? $AM[$amRows[8][0]] : null) ?></td>
   <td colspan="2" style="border-bottom: 0.7pt solid #000; padding-bottom:2px; height:14px; font-size:8pt; text-align:center;">
     <?= $fuelDetails && !empty($fuelDetails['fuel_grade']) ? e($fuelDetails['fuel_grade']) : '&nbsp;' ?>
   </td>
@@ -678,13 +720,9 @@ for ($i = 0; $i < $maxAS; $i++):
         <?php endif; ?>
     <?php else: ?>&nbsp;<?php endif; ?>
   </td>
-<?php else: ?>
-  <td colspan="5" class="sn"><?= isset($aaRows[$i]) ? $aaRows[$i][1] : '' ?></td>
-  <td class="uc"><?= isset($aaRows[$i]) ? $aaRows[$i][2] : '' ?></td>
-  <td class="<?= ($rk !== null) ? _qc($ri) : 'qe' ?>"><?= ($rk !== null) ? _q($ri) : '&nbsp;' ?></td>
-<?php endif; ?>
 </tr>
-<?php endfor; ?>
+</tbody>
+</table>
 
 <?php
 // ДОБАВЛЕНО (30.10.2026, раунд 141, по прямому указанию пользователя):
@@ -692,12 +730,22 @@ for ($i = 0; $i < $maxAS; $i++):
 // была хотя бы одна дозаправка (round126), иначе этого блока вообще нет в
 // печатаемом бланке (как и было до этого раунда для единственной
 // заправки — там ничего не меняется). Каждая дозаправка — своя пара строк
-// (как и основная заправка выше, i===7/i===8), со своими собственными
-// литрами/плотностью/температурой — суммы и усреднений нет, только
-// отдельная строка на каждую попытку.
+// со своими собственными литрами/плотностью/температурой — суммы и
+// усреднений нет, только отдельная строка на каждую попытку.
+//
+// ИСПРАВЛЕНО (07.12.2026, раунд 227): та же коллизия page-break, что у
+// основной заправки выше — каждая пара строк (шапка/значения) дозаправки
+// теперь тоже в СВОЕЙ маленькой table.F с page-break-inside:avoid, по
+// одной таблице на попытку дозаправки.
 foreach ($fuelDetailsExtra as $_fdIdx => $_fd):
     $_attemptNo = $_fdIdx + 2; // 0 = основная (уже напечатана выше), эта — вторая и далее
 ?>
+<table class="F" style="page-break-inside: avoid; break-inside: avoid;">
+<colgroup>
+  <col class="cB"><col class="cC"><col class="cD"><col class="cE"><col class="cF">
+  <col class="cG"><col class="cH"><col class="cI"><col class="cJ"><col class="cK">
+</colgroup>
+<tbody>
 <tr>
   <td colspan="3" class="sn">&nbsp;</td>
   <td colspan="2" class="sn" style="background:#edf0f8; font-size:7.5pt; font-style:italic;">
@@ -723,7 +771,16 @@ foreach ($fuelDetailsExtra as $_fdIdx => $_fd):
     <?php if ($_fd['temperature'] !== null): ?>, t°=<?= number_format((float)$_fd['temperature'], 1) ?>°C<?php endif; ?>
   </td>
 </tr>
+</tbody>
+</table>
 <?php endforeach; ?>
+
+<table class="F">
+<colgroup>
+  <col class="cB"><col class="cC"><col class="cD"><col class="cE"><col class="cF">
+  <col class="cG"><col class="cH"><col class="cI"><col class="cJ"><col class="cK">
+</colgroup>
+<tbody>
 
 <!-- ══ HANDLING SERVICES ══════════════════════════════════════════════════ -->
 <!-- B23:K23 -->
