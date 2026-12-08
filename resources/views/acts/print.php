@@ -215,6 +215,18 @@ $infantDepartureDisplay = $act['infant_departure'] ?? null;
 $dhcArrivalDisplay      = $act['dhc_arrival']       ?? null;
 $dhcDepartureDisplay    = $act['dhc_departure']     ?? null;
 
+// ИСПРАВЛЕНО (08.12.2026, раунд 229): все 5 вспомогательных функций ниже
+// объявлялись как обычные top-level function без охранного function_exists().
+// print.php подключается (require) заново на каждый вызов
+// ActPdfService::generate() — если в рамках ОДНОГО PHP-процесса этот метод
+// вызывается больше одного раза (подтверждённый сценарий: раунд 226,
+// групповая рассылка нескольких актов подряд одним скриптом), второй
+// require падал с фатальной ошибкой "Cannot redeclare _merge_slot_items()"
+// -- и так как генерация PDF в sendApprovalCopyEmail() идёт ДО отправки
+// письма, акт из-за этого просто не отправлялся, без какой-либо пометки
+// об ошибке. Оборачиваем весь блок в function_exists() — при повторном
+// подключении функции просто не объявляются заново, поведение не меняется.
+if (!function_exists('_merge_slot_items')) {
 function _merge_slot_items(array $a, array $b): array {
     $merged = $a;
     $merged['quantity']           = (float)($a['quantity'] ?? 0)           + (float)($b['quantity'] ?? 0);
@@ -244,6 +256,7 @@ function _a($item, string $cur = ''): string {
 function chk(bool $on): string {
     if ($on) return '<span style="display:inline-block;width:9px;height:9px;border:0.7pt solid #000;background:#000;color:#fff;font-size:7.5pt;line-height:9px;text-align:center;vertical-align:middle;">&#10003;</span>';
     return '<span style="display:inline-block;width:9px;height:9px;border:0.7pt solid #000;background:#fff;vertical-align:middle;"></span>';
+}
 }
 
 // ИСПРАВЛЕНО (14.08.2026, раунд 8): раньше дата ARR/DEP при пустом

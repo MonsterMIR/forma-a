@@ -49,6 +49,25 @@ use App\Core\Response;
  * (правильные разрывы страниц, нет нужды в defaultMediaType/шрифтовых
  * обходах). dompdf остаётся ниже как запасной вариант на случай, если
  * Chromium на сервере недоступен или рендер не удался.
+ *
+ * ИЗМЕНЕНО (08.12.2026, раунд 229, по жалобе пользователя на акт
+ * № 0411/XX-VHRDI — "акт выглядит иначе, чем остальные"): расследование
+ * показало, что это именно тот запасной dompdf-путь (другие поля/разрывы
+ * страниц, чем у Chromium) — сработал, потому что Chromium не смог
+ * отрендерить акт с первой попытки. Нагрузочная проверка показала, что на
+ * сервере почти полностью исчерпан swap, из-за чего при моментной
+ * нагрузке Chromium иногда не укладывается в разумное время — временная,
+ * инфраструктурная причина, не в самой вёрстке/данных. Добавлена вторая
+ * попытка перед откатом на dompdf (см. render.js) и таймаут поднят с 30 до
+ * 45 секунд, чтобы у двух попыток было место. Также все error_log() здесь
+ * раньше уходили в никуда: PHP error_log в этом окружении настроен на
+ * /var/log/php8.4-fpm.log, который принадлежит root и недоступен для
+ * записи от имени пользователя MrTank (под которым выполняется PHP-FPM
+ * этого сайта) — то есть НИ ОДНОГО сообщения об откате на dompdf или о
+ * сбое рендера за всё время фактически не было записано никуда, несмотря
+ * на вызовы error_log() в коде. Добавлен logPdfIssue() — пишет parallel-но
+ * в файл внутри storage/logs (куда MrTank может писать), чтобы частоту и
+ * причины будущих откатов можно было реально отследить.
  */
 class ActPdfService
 {
@@ -93,10 +112,10 @@ class ActPdfService
         if ($pdf !== null) {
             return $pdf;
         }
-        error_log('ActPdfService::generate: Chromium-рендер недоступен или не удался, используется запасной вариант dompdf для act ' . $actId);
+        $this->logPdfIssue('ActPdfService::generate: Chromium-рендер недоступен или не удался (после повторной попытки, см. render.js), используется запасной вариант dompdf для act ' . $actId);
 
         if (!class_exists(\Dompdf\Dompdf::class)) {
-            error_log('ActPdfService::generate: dompdf/dompdf не установлен — выполните "composer require dompdf/dompdf" на сервере.');
+            $this->logPdfIssue('ActPdfService::generate: dompdf/dompdf не установлен — выполните "composer require dompdf/dompdf" на сервере.');
             return null;
         }
 
@@ -143,7 +162,7 @@ class ActPdfService
 
             return $dompdf->output();
         } catch (\Throwable $e) {
-            error_log('ActPdfService::generate error: ' . $e->getMessage());
+            $this->logPdfIssue('ActPdfService::generate error: ' . $e->getMessage());
             return null;
         }
     }
@@ -202,6 +221,13 @@ class ActPdfService
      * смог запуститься, таймаут, пустой результат) -- вызывающий код
      * (generate()) в этом случае откатывается на dompdf, поведение не
      * ломается даже если на каком-то окружении Chromium недоступен.
+     *
+     * ИЗМЕНЕНО (08.12.2026, раунд 229): render.js теперь сам делает 2
+     * попытки запуска Chromium перед тем, как вернуть ошибку (см. его
+     * комментарий) -- таймаут здесь увеличен с 30 до 45 секунд, чтобы
+     * обеим попыткам хватило времени даже при моментной нагрузке на
+     * сервере (нагрузочная проверка показала рендер до ~15-17с на попытку
+     * при 16 параллельных вызовах).
      */
     private function generateViaChromium(string $html): ?string
     {
@@ -221,7 +247,7 @@ class ActPdfService
             file_put_contents($tmpHtml, $html);
 
             $cmd = sprintf(
-                'cd %s && timeout 30 node render.js %s %s 2>&1',
+                'cd %s && timeout 45 node render.js %s %s 2>&1',
                 escapeshellarg($rendererDir),
                 escapeshellarg($tmpHtml),
                 escapeshellarg($tmpPdf)
@@ -229,23 +255,41 @@ class ActPdfService
             exec($cmd, $outputLines, $exitCode);
 
             if ($exitCode !== 0) {
-                error_log('ActPdfService::generateViaChromium: render.js завершился с кодом ' . $exitCode . ': ' . implode(' | ', $outputLines));
+                $this->logPdfIssue('ActPdfService::generateViaChromium: render.js завершился с кодом ' . $exitCode . ': ' . implode(' | ', $outputLines));
                 return null;
             }
 
             if (!is_file($tmpPdf) || filesize($tmpPdf) === 0) {
-                error_log('ActPdfService::generateViaChromium: выходной PDF пуст или не создан.');
+                $this->logPdfIssue('ActPdfService::generateViaChromium: выходной PDF пуст или не создан.');
                 return null;
             }
 
             $pdf = file_get_contents($tmpPdf);
             return $pdf === false ? null : $pdf;
         } catch (\Throwable $e) {
-            error_log('ActPdfService::generateViaChromium error: ' . $e->getMessage());
+            $this->logPdfIssue('ActPdfService::generateViaChromium error: ' . $e->getMessage());
             return null;
         } finally {
             @unlink($tmpHtml);
             @unlink($tmpPdf);
         }
+    }
+
+    /**
+     * ДОБАВЛЕНО (08.12.2026, раунд 229): параллельно обычному error_log()
+     * пишет и в собственный файл внутри storage/logs -- обнаружилось, что
+     * error_log() в этом окружении молча уходил в никуда (PHP настроен
+     * писать в /var/log/php8.4-fpm.log, который принадлежит root и
+     * недоступен для записи от имени MrTank, под которым выполняется
+     * PHP-FPM этого сайта) -- то есть ни одного сообщения о сбое рендера
+     * или откате на dompdf за всё время фактически никуда не записывалось.
+     * @unlink/ошибки самой записи в лог умышленно подавлены (@) -- сбой
+     * логирования не должен разваливать генерацию PDF.
+     */
+    private function logPdfIssue(string $message): void
+    {
+        error_log($message);
+        $line = '[' . date('Y-m-d H:i:s') . '] ' . $message . "\n";
+        @file_put_contents(BASE_PATH . '/storage/logs/pdf-renderer-issues.log', $line, FILE_APPEND);
     }
 }
