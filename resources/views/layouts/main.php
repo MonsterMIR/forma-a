@@ -279,6 +279,16 @@ $role    = $user['role_code'] ?? '';
             <!-- Переключатель языка отключён по требованию заказчика (только RU). -->
             <ul class="navbar-nav ms-auto align-items-center gap-2">
 
+                <?php /* ДОБАВЛЕНО (09.12.2026, раунд 231): кнопка "Табло" — карта перрона
+                   с занятостью стоянок в режиме табло (/tablo), открывается в новой вкладке. */ ?>
+                <?php if (Permissions::can('tablo.view')): ?>
+                <li class="nav-item">
+                    <a class="btn btn-sm btn-outline-light d-inline-flex align-items-center gap-1" href="/tablo" target="_blank" rel="noopener" title="Табло стоянок — карта перрона">
+                        <i class="bi bi-display"></i> Табло
+                    </a>
+                </li>
+                <?php endif; ?>
+
                 <!-- ДОБАВЛЕНО (06.08.2026): колокольчик уведомлений -->
                 <?php if ($user): ?>
                 <li class="nav-item dropdown">

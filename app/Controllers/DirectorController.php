@@ -29,7 +29,7 @@ class DirectorController extends Controller
         }
         if (!Permissions::can('director.view')) {
             http_response_code(403);
-            $this->render('errors/403');
+            $this->render('errors/403', [], 403);
             exit;
         }
     }
@@ -45,6 +45,38 @@ class DirectorController extends Controller
             'state'  => $state,
             'board'  => isset($_GET['tablo']),
         ]);
+    }
+
+    /**
+     * ДОБАВЛЕНО (09.12.2026, раунд 231): "у сотрудников ЦОК добавь вот эту
+     * кнопку [Табло]. только эту кнопку и ее функции" — отдельная страница
+     * /tablo: только карта перрона + "Сейчас на перроне", в режиме табло.
+     * Отдельный маршрут и отдельный (урезанный) JSON — чтобы ЦОК не получал
+     * выручку/KPI директора даже скрытыми в данных страницы.
+     */
+    public function tablo(array $params = []): void
+    {
+        if (!Auth::user()) { $this->redirect('/login'); exit; }
+        if (!Permissions::can('tablo.view')) { http_response_code(403); $this->render('errors/403', [], 403); exit; }
+        $this->render('director/tablo', [
+            'layout'    => 'director',
+            'title'     => 'Табло стоянок',
+            'subtitle'  => 'Табло стоянок · Форма А',
+            'state'     => (new DirectorDashboardService())->buildTablo(),
+            'board'     => true,
+            'tabloOnly' => true,
+            'stateUrl'  => '/tablo/state',
+        ]);
+    }
+
+    public function tabloState(array $params = []): void
+    {
+        if (!Auth::user() || !Permissions::can('tablo.view')) {
+            $this->json(['error' => 'unauthorized'], 401);
+            return;
+        }
+        header('Cache-Control: no-store');
+        $this->json((new DirectorDashboardService())->buildTablo());
     }
 
     public function state(array $params = []): void

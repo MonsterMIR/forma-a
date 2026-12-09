@@ -14,6 +14,9 @@ let ST = {};              // code -> stand item
 let SELECTED = null, QUERY = '', FILTER_ST = '';
 let LAST_OK = Date.now();
 const REFRESH_MS = 30000;
+// раунд 231: та же страница-движок обслуживает и /tablo (ЦОК) — там только стоянки
+const STATE_URL = document.body.dataset.stateUrl || '/director/state';
+const TABLO_ONLY = document.body.dataset.tablo === '1';
 
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -263,7 +266,7 @@ function setFilter(f) {
 
 // ─── правая панель ─────────────────────────────────────────
 function select(id) { SELECTED = SELECTED === id ? null : id; renderMap(); renderSide(); renderParked();
-  if (SELECTED) { const sd = $('side'), r = sd.getBoundingClientRect(); if (r.top > window.innerHeight - 140 || r.bottom < 0) sd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
+  if (SELECTED && $('side') && !document.body.classList.contains('board')) { const sd = $('side'), r = sd.getBoundingClientRect(); if (r.top > window.innerHeight - 140 || r.bottom < 0) sd.scrollIntoView({ behavior: 'smooth', block: 'start' }); } }
 function fact(k, v, wide) { return `<div class="fact${wide ? ' wide' : ''}"><div class="k">${k}</div><div class="v">${v}</div></div>`; }
 function flightLine(f, dir) {
   if (!f) return '<span style="color:var(--muted)">не назначен</span>';
@@ -274,7 +277,7 @@ function plannedRows(list) {
   return list.map(p => `<div class="plan-row"><span class="t">${p.time || '--:--'}</span><span><b>${esc(p.reg || 'борт не указан')}</b> · ${esc(p.flight)}${p.from ? ' из ' + esc(p.from) : ''}<br><small style="color:var(--text-2)">${esc(p.type || '')}${p.airline ? ' · ' + esc(p.airline) : ''}</small></span><small>${dayWord(p.date)}</small></div>`).join('');
 }
 function renderSide() {
-  const sd = $('side');
+  const sd = $('side'); if (!sd) return;
   if (!SELECTED) {
     const plannedAll = Object.values(ST).flatMap(s => (s.planned || []).map(p => Object.assign({ stand: s.code }, p)));
     sd.innerHTML = `<div class="panel-empty"><h3>Выберите стоянку на схеме</h3><p>Покажу борт, рейсы прилёта и вылета, с какого момента стоит.</p>
@@ -342,6 +345,7 @@ function renderParked() {
 
 // ─── KPI ───────────────────────────────────────────────────
 function renderKpis() {
+  if (!$('kpis')) return;
   const k = STATE.kpi || {}, am = k.acts_month || {};
   const delta = k.flights_prev_same ? Math.round((k.flights_month - k.flights_prev_same) / k.flights_prev_same * 100) : null;
   const p = positions(), all = p.map.map(x => x.st).concat(p.extra.map(s => s.status));
@@ -377,7 +381,7 @@ function niceMax(v) { if (v <= 0) return 1; const p = Math.pow(10, Math.floor(Ma
 
 // рейсы по дням: две линии (прилёты/вылеты), будущее — пунктир на подложке
 function chartDaily() {
-  const el = $('chart-daily'), d = STATE.daily || [];
+  const el = $('chart-daily'), d = STATE.daily || []; if (!el) return;
   $('daily-legend').innerHTML = `<span><i style="background:${C1}"></i>Прилёты</span><span><i style="background:${C2}"></i>Вылеты</span><span><i class="dash"></i>План (будущие даты)</span>`;
   if (!d.length) { el.innerHTML = '<div class="chart-empty">Нет данных</div>'; return; }
   const W = Math.max(520, $('chart-daily').clientWidth - 28), H = 250, L = 34, R = 12, T = 12, B = 26, iw = W - L - R, ih = H - T - B;
@@ -421,7 +425,7 @@ function chartDaily() {
 
 // авиакомпании: горизонтальные бары по числу рейсов за месяц
 function chartAirlines() {
-  const el = $('chart-airlines'), d = STATE.airlines || [];
+  const el = $('chart-airlines'), d = STATE.airlines || []; if (!el) return;
   if (!d.length) { el.innerHTML = '<div class="chart-empty">В этом месяце рейсов пока нет</div>'; return; }
   const W = Math.max(360, $('chart-airlines').clientWidth - 28), rowH = 30, T = 4, LW = Math.min(230, W * .42), R = 34, H = T + d.length * rowH;
   const max = Math.max(...d.map(x => x.flights)), bw = W - LW - R;
@@ -442,7 +446,7 @@ function chartAirlines() {
 
 // выручка по месяцам: вертикальные бары, одна валюта на график
 function chartRevenue(elId, cur) {
-  const el = $(elId); let d = (STATE.revenue || []).slice();
+  const el = $(elId); if (!el) return; let d = (STATE.revenue || []).slice();
   while (d.length > 1 && !d[0].USD && !d[0].UZS) d.shift();   // до запуска системы данных нет
   if (!d.some(x => x[cur])) { el.innerHTML = '<div class="chart-empty">Нет утверждённых актов в этой валюте</div>'; return; }
   const W = Math.max(320, el.clientWidth - 28), H = 230, L = 8, R = 8, T = 24, B = 26, ih = H - T - B, slot = (W - L - R) / d.length, bw = Math.min(56, slot * .56);
@@ -464,7 +468,7 @@ function chartRevenue(elId, cur) {
 
 // ─── списки ────────────────────────────────────────────────
 function renderUpcoming() {
-  const d = STATE.upcoming || [];
+  const d = STATE.upcoming || []; if (!$('upcoming')) return;
   if (!d.length) { $('upcoming').innerHTML = '<div class="nobody">На сегодня и завтра рейсов нет</div>'; return; }
   let last = '';
   $('upcoming').innerHTML = `<div class="tscroll"><table class="ptable"><thead><tr><th>Время</th><th></th><th>Рейс</th><th>Авиакомпания</th><th>Борт / тип</th><th>Маршрут</th><th>МС№</th></tr></thead><tbody>${d.map(f => {
@@ -475,7 +479,7 @@ function renderUpcoming() {
   $('upcoming').querySelectorAll('tr[data-stand]').forEach(tr => tr.addEventListener('click', () => { const s = tr.dataset.stand; if (s) { select(mapIdFor(s)); window.scrollTo({ top: $('wrap2d').closest('.card').offsetTop - 10, behavior: 'smooth' }); } }));
 }
 function renderActs() {
-  const d = STATE.recent_acts || [];
+  const d = STATE.recent_acts || []; if (!$('acts')) return;
   if (!d.length) { $('acts').innerHTML = '<div class="nobody">Утверждённых актов пока нет</div>'; return; }
   $('acts').innerHTML = `<div class="tscroll"><table class="ptable"><thead><tr><th>Акт</th><th>Рейс / борт</th><th>Авиакомпания</th><th class="num">Сумма с НДС</th><th>Утверждён</th></tr></thead><tbody>${d.map(a => {
     const at = parseDT(a.at);
@@ -499,7 +503,7 @@ function renderUpd() {
 }
 async function refresh() {
   try {
-    const r = await fetch('/director/state', { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
+    const r = await fetch(STATE_URL, { credentials: 'same-origin', headers: { 'Accept': 'application/json' } });
     if (r.status === 401 || r.redirected || !(r.headers.get('content-type') || '').includes('json')) { location.href = '/login'; return; }
     if (!r.ok) throw new Error(r.status);
     STATE = await r.json(); LAST_OK = Date.now(); renderAll();
@@ -516,12 +520,18 @@ document.querySelectorAll('.vtog button').forEach(b => b.addEventListener('click
 $('q').addEventListener('input', e => { QUERY = e.target.value; renderMap(); });
 $('filter-note').addEventListener('click', () => setFilter(FILTER_ST));
 $('btn-board').addEventListener('click', () => {
+  if (TABLO_ONLY) {   // на /tablo страница и так в режиме табло — кнопка только разворачивает на весь экран
+    if (document.fullscreenElement) document.exitFullscreen().catch(() => {});
+    else if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+    return;
+  }
   const on = document.body.classList.toggle('board'); $('board-lbl').textContent = on ? 'Выйти из табло' : 'Табло';
   if (on && document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
   if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {});
   if (VIEW3D) fit3D();
 });
-if (document.body.classList.contains('board')) $('board-lbl').textContent = 'Выйти из табло';
+if (document.body.classList.contains('board')) $('board-lbl').textContent = TABLO_ONLY ? 'На весь экран' : 'Выйти из табло';
+if (TABLO_ONLY) document.addEventListener('fullscreenchange', () => { $('board-lbl').textContent = document.fullscreenElement ? 'Свернуть' : 'На весь экран'; if (VIEW3D) fit3D(); });
 let RZ = 0; window.addEventListener('resize', () => { if (VIEW3D) fit3D(); clearTimeout(RZ); RZ = setTimeout(() => { chartDaily(); chartAirlines(); chartRevenue('chart-usd', 'USD'); chartRevenue('chart-uzs', 'UZS'); }, 150); });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && SELECTED) select(SELECTED); });
 

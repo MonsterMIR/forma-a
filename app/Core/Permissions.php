@@ -199,6 +199,9 @@ class Permissions
 
         // ДОБАВЛЕНО (09.12.2026, раунд 230): панель директора /director
         'director.view' => [self::ADMIN, self::DIRECTOR],
+        // ДОБАВЛЕНО (09.12.2026, раунд 231): табло стоянок /tablo (карта перрона
+        // без KPI/выручки) — кнопка "Табло" у сотрудников ЦОК
+        'tablo.view'    => [self::ADMIN, self::COK, self::DIRECTOR],
     ];
 
     /**

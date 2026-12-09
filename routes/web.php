@@ -76,6 +76,9 @@ $router->get('/',          [DashboardController::class, 'index'], [AuthMiddlewar
 // право director.view проверяется внутри DirectorController)
 $router->get('/director',       [DirectorController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/director/state', [DirectorController::class, 'state'], [AuthMiddleware::class]);
+// раунд 231: табло стоянок для ЦОК (право tablo.view)
+$router->get('/tablo',          [DirectorController::class, 'tablo'],      [AuthMiddleware::class]);
+$router->get('/tablo/state',    [DirectorController::class, 'tabloState'], [AuthMiddleware::class]);
 
 // =====================================================
 // ДОБАВЛЕНО (21.09.2026, раунд 49, п.5): личный кабинет представителя.

@@ -50,6 +50,20 @@ class DirectorDashboardService
         ];
     }
 
+    /**
+     * Раунд 231: урезанный набор для /tablo (ЦОК) — только стоянки, без
+     * KPI/выручки/актов.
+     */
+    public function buildTablo(): array
+    {
+        $today = date('Y-m-d');
+        return [
+            'generated_at' => date('c'),
+            'today'        => $today,
+            'stands'       => $this->stands($today),
+        ];
+    }
+
     // ─── helpers ─────────────────────────────────────────────
     private function one(string $sql, array $p = []): mixed
     {
