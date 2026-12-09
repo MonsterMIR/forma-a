@@ -35,6 +35,7 @@ class AuthController extends Controller
             $this->redirect(match ($role) {
                 'representative' => '/portal',
                 'handler_admin'  => '/handler-cabinet',
+                'director'       => '/director', // раунд 230
                 default          => '/dashboard',
             });
             return;

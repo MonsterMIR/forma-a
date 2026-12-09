@@ -40,6 +40,7 @@ use App\Controllers\ProfileController;
 use App\Controllers\TelegramController;
 use App\Controllers\RepresentativeController;
 use App\Controllers\HandlerCabinetController;
+use App\Controllers\DirectorController;
 use App\Middleware\AuthMiddleware;
 use App\Middleware\CsrfMiddleware;
 use App\Controllers\Api\AuthController as ApiAuthController;
@@ -70,6 +71,11 @@ $router->post('/lang', [LangController::class, 'switch'], [CsrfMiddleware::class
 // =====================================================
 $router->get('/dashboard', [DashboardController::class, 'index'], [AuthMiddleware::class]);
 $router->get('/',          [DashboardController::class, 'index'], [AuthMiddleware::class]);
+
+// ДОБАВЛЕНО (09.12.2026, раунд 230): панель директора (только просмотр;
+// право director.view проверяется внутри DirectorController)
+$router->get('/director',       [DirectorController::class, 'index'], [AuthMiddleware::class]);
+$router->get('/director/state', [DirectorController::class, 'state'], [AuthMiddleware::class]);
 
 // =====================================================
 // ДОБАВЛЕНО (21.09.2026, раунд 49, п.5): личный кабинет представителя.

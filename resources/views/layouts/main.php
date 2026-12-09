@@ -105,6 +105,14 @@ $role    = $user['role_code'] ?? '';
                 </li>
                 <?php endif; ?>
 
+                <?php /* ДОБАВЛЕНО (09.12.2026, раунд 230): вход администратора в панель директора.
+                   Сам директор main.php не видит — у него свой layout (layouts/director.php). */ ?>
+                <?php if (Permissions::can('director.view')): ?>
+                <li class="nav-item">
+                    <a class="nav-link" href="/director"><i class="bi bi-speedometer2"></i> Панель директора</a>
+                </li>
+                <?php endif; ?>
+
                 <!-- Справочники — ЦОК и Админ -->
                 <?php if (Permissions::can('airlines.view')): ?>
                 <li class="nav-item dropdown">

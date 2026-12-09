@@ -58,6 +58,12 @@ class Permissions
     // PORTAL_ENABLED, работает сразу (см. AuthController::login()).
     const HANDLER_ADMIN = 'handler_admin';
 
+    // ДОБАВЛЕНО (09.12.2026, раунд 230): директор — персональная панель
+    // /director (дашборд рейсов/актов/выручки + карта перрона), только
+    // просмотр. Отдельный layout, рабочее меню служб ему не нужно — см.
+    // DirectorController, DashboardController::index() (редирект).
+    const DIRECTOR = 'director';
+
     // ─── Матрица прав ────────────────────────────────────────
     private static array $matrix = [
 
@@ -190,6 +196,9 @@ class Permissions
         // скрытый журнал исходных текстов разрешений, вводимых при импорте
         // рейсов — строго только администратор, см. PermitLogController.
         'permit_logs.view' => [self::ADMIN],
+
+        // ДОБАВЛЕНО (09.12.2026, раунд 230): панель директора /director
+        'director.view' => [self::ADMIN, self::DIRECTOR],
     ];
 
     /**
@@ -251,6 +260,7 @@ class Permissions
             self::BALANCE    => 'ОЦ — Отдел центровки',
             self::REPRESENTATIVE => 'Представитель авиакомпании/хендлера (портал, пока выключен)',
             self::HANDLER_ADMIN  => 'Хендлер — кабинет управления представителями',
+            self::DIRECTOR       => 'Директор — панель руководителя (только просмотр)',
         ];
     }
 
@@ -275,6 +285,7 @@ class Permissions
             self::BALANCE    => 'bi-arrows-angle-contract',
             self::REPRESENTATIVE => 'bi-briefcase-fill',
             self::HANDLER_ADMIN  => 'bi-building-gear',
+            self::DIRECTOR       => 'bi-speedometer2',
             default          => 'bi-person',
         };
     }
@@ -300,6 +311,7 @@ class Permissions
             self::BALANCE    => 'indigo',
             self::REPRESENTATIVE => 'secondary',
             self::HANDLER_ADMIN  => 'teal',
+            self::DIRECTOR       => 'purple',
             default          => 'light',
         };
     }

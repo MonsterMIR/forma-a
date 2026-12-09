@@ -48,6 +48,12 @@ class DashboardController extends Controller
             return;
         }
 
+        // ДОБАВЛЕНО (09.12.2026, раунд 230): у директора своя панель.
+        if ($role === 'director') {
+            $this->redirect('/director');
+            return;
+        }
+
         $this->db         = Database::getInstance();
         $this->today      = date('Y-m-d');
         $this->monthStart = date('Y-m-01');
