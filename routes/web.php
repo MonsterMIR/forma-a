@@ -79,6 +79,10 @@ $router->get('/director/state', [DirectorController::class, 'state'], [AuthMiddl
 // раунд 231: табло стоянок для ЦОК (право tablo.view)
 $router->get('/tablo',          [DirectorController::class, 'tablo'],      [AuthMiddleware::class]);
 $router->get('/tablo/state',    [DirectorController::class, 'tabloState'], [AuthMiddleware::class]);
+// раунд 232: Android-приложение директора — вход по ключу (без AuthMiddleware,
+// проверка ключа/устройства внутри) и скачивание APK (только admin)
+$router->get('/director/app',          [DirectorController::class, 'appEntry']);
+$router->get('/director/app/download', [DirectorController::class, 'appDownload'], [AuthMiddleware::class]);
 
 // =====================================================
 // ДОБАВЛЕНО (21.09.2026, раунд 49, п.5): личный кабинет представителя.
