@@ -6,6 +6,46 @@
  * B=29% C=14% D=6% E=7% F=9% G=7% H=7% I=7% J=7% K=7%
  */
 
+// ИСПРАВЛЕНО (09.12.2026, раунд 230): блок перенесён сюда, в самое начало.
+// В раунде 229 функции обернули в if (!function_exists()) — а функции,
+// объявленные внутри условия, PHP НЕ поднимает (no hoisting): они появляются
+// только когда выполнение дойдёт до этого места. _merge_slot_items()
+// вызывается раньше (слияние двух услуг в одном слоте акта) — на первом
+// require в процессе падало "Call to undefined function" (лог 09.12.2026).
+if (!function_exists('_merge_slot_items')) {
+function _merge_slot_items(array $a, array $b): array {
+    $merged = $a;
+    $merged['quantity']           = (float)($a['quantity'] ?? 0)           + (float)($b['quantity'] ?? 0);
+    $merged['amount_without_vat'] = (float)($a['amount_without_vat'] ?? 0) + (float)($b['amount_without_vat'] ?? 0);
+    $merged['amount_with_vat']    = (float)($a['amount_with_vat'] ?? 0)    + (float)($b['amount_with_vat'] ?? 0);
+    return $merged;
+}
+
+function _q($item): string {
+    if ($item === null) return '&mdash;';           // не оказана → —
+    $q = (float)($item['quantity'] ?? 0);
+    if ($q == 0) return '&#10003;';                 // оказана без числа → ✓
+    return fmod($q, 1) == 0                         // оказана с числом
+        ? number_format($q, 0, '.', ' ')
+        : number_format($q, 2, '.', ' ');
+}
+function _qc($item): string {
+    if ($item === null) return 'qn';  // прочерк — серый фон
+    return (float)($item['quantity'] ?? 0) == 0 ? 'qv' : 'qc';  // галочка / число
+}
+function _a($item, string $cur = ''): string {
+    if ($item === null) return '';
+    $v = (float)($item['amount_with_vat'] ?? 0);
+    if ($v == 0) return '';
+    return number_format($v, 2, '.', ' ') . ($cur ? " $cur" : '');
+}
+function chk(bool $on): string {
+    if ($on) return '<span style="display:inline-block;width:9px;height:9px;border:0.7pt solid #000;background:#000;color:#fff;font-size:7.5pt;line-height:9px;text-align:center;vertical-align:middle;">&#10003;</span>';
+    return '<span style="display:inline-block;width:9px;height:9px;border:0.7pt solid #000;background:#fff;vertical-align:middle;"></span>';
+}
+}
+
+
 // ИЗМЕНЕНО (18.09.2026, раунд 46, п.6): раньше здесь всегда показывалось
 // имя того, кто нажал "Утвердить" в ЦОК (approved_by), даже если реально на
 // планшете расписался другой человек — супервайзер. Теперь, если акт
@@ -226,38 +266,7 @@ $dhcDepartureDisplay    = $act['dhc_departure']     ?? null;
 // письма, акт из-за этого просто не отправлялся, без какой-либо пометки
 // об ошибке. Оборачиваем весь блок в function_exists() — при повторном
 // подключении функции просто не объявляются заново, поведение не меняется.
-if (!function_exists('_merge_slot_items')) {
-function _merge_slot_items(array $a, array $b): array {
-    $merged = $a;
-    $merged['quantity']           = (float)($a['quantity'] ?? 0)           + (float)($b['quantity'] ?? 0);
-    $merged['amount_without_vat'] = (float)($a['amount_without_vat'] ?? 0) + (float)($b['amount_without_vat'] ?? 0);
-    $merged['amount_with_vat']    = (float)($a['amount_with_vat'] ?? 0)    + (float)($b['amount_with_vat'] ?? 0);
-    return $merged;
-}
-
-function _q($item): string {
-    if ($item === null) return '&mdash;';           // не оказана → —
-    $q = (float)($item['quantity'] ?? 0);
-    if ($q == 0) return '&#10003;';                 // оказана без числа → ✓
-    return fmod($q, 1) == 0                         // оказана с числом
-        ? number_format($q, 0, '.', ' ')
-        : number_format($q, 2, '.', ' ');
-}
-function _qc($item): string {
-    if ($item === null) return 'qn';  // прочерк — серый фон
-    return (float)($item['quantity'] ?? 0) == 0 ? 'qv' : 'qc';  // галочка / число
-}
-function _a($item, string $cur = ''): string {
-    if ($item === null) return '';
-    $v = (float)($item['amount_with_vat'] ?? 0);
-    if ($v == 0) return '';
-    return number_format($v, 2, '.', ' ') . ($cur ? " $cur" : '');
-}
-function chk(bool $on): string {
-    if ($on) return '<span style="display:inline-block;width:9px;height:9px;border:0.7pt solid #000;background:#000;color:#fff;font-size:7.5pt;line-height:9px;text-align:center;vertical-align:middle;">&#10003;</span>';
-    return '<span style="display:inline-block;width:9px;height:9px;border:0.7pt solid #000;background:#fff;vertical-align:middle;"></span>';
-}
-}
+// (раунд 230) блок вспомогательных функций перенесён в начало файла — см. там.
 
 // ИСПРАВЛЕНО (14.08.2026, раунд 8): раньше дата ARR/DEP при пустом
 // arr_date/dep_date ВСЕГДА подставляла flight_date — даже для операции,
