@@ -175,8 +175,10 @@ class DirectorController extends Controller
         $this->requireRole('admin');
         // НЕ внутри public_html: nginx этого сайта отдаёт статику по расширению
         // прямо из public_html (в т.ч. storage/), а в APK зашит ключ. (раунд 232)
-        $file = dirname(BASE_PATH) . '/private/director-app/HUMO-Director.apk';
+        // ?variant=test — тестовая сборка со своим ключом (для проверки на планшете УИТ)
+        $name = (($_GET['variant'] ?? '') === 'test') ? 'HUMO-Director-TEST.apk' : 'HUMO-Director.apk';
+        $file = dirname(BASE_PATH) . '/private/director-app/' . $name;
         if (!is_file($file)) { http_response_code(404); echo 'APK ещё не собран'; exit; }
-        $this->response->download($file, 'HUMO-Director.apk', 'application/vnd.android.package-archive');
+        $this->response->download($file, $name, 'application/vnd.android.package-archive');
     }
 }
